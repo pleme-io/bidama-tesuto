@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "bluefile_b3": "b3:055590880df0c2d9c7d977da4bebf55799de5e4c629b18ad62e7ee91037692f0",
+  "bluefile_b3": "b3:103f5d2b94e7eaa9f32f16fc72d7a6a52e5c78d553fa8b9652e8351a655c99c7",
   "manifest": {
     "schema": 1,
     "name": "bidama-tesuto",
@@ -19,7 +19,8 @@
         "inputs": [
           "bidamas",
           "heni"
-        ]
+        ],
+        "stage": "ci"
       }
     },
     "apps": {},
