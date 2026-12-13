@@ -6,6 +6,8 @@ tesuto (テスト) — testing: errors and snapshots as assertions, and the poli
 
 use("hadome")
 use("moji", %i[before_first checked trim])
+
+use("ran", [:next_seed])
 use("retsu", %i[first last rest size])
 
 @doc """
@@ -999,4 +1001,56 @@ test "describe counts the cases it ran and names every case that raised"
   )
   assert e.kind == :described
   assert e.message == "math divides: no#{line_break}math fails: twice"
+end
+
+@doc """
+for_all: one property held over n seeded values a generator draws — the failures, empty when the property holds everywhere. The generator takes a seed and answers one value; the seed advances one step per value, so a red run replays exactly from the seed it names.
+
+    for_all(7, 20, (s) -> next_seed(s) % 100, (x) -> x >= 0 and x < 100) #=> []
+"""
+def for_all(seed, n, gen, property)
+  for_all_from(seed, n, gen, property, [])
+end
+
+def for_all_from(seed, n, gen, property, acc)
+  if n < 1
+    reverse(acc)
+  else
+    value = gen(seed)
+    if property(value)
+      for_all_from(next_seed(seed), n - 1, gen, property, acc)
+    else
+      for_all_from(
+        next_seed(seed),
+        n - 1,
+        gen,
+        property,
+        cons({seed:, value:}, acc)
+      )
+    end
+  end
+end
+
+@doc """
+holds?: a property's failure list read as one verdict, the shape every requirement record cites.
+
+    holds?(for_all(7, 20, (s) -> next_seed(s) % 100, (x) -> x < 10)) #=> false
+"""
+def holds?(failures)
+  failures == []
+end
+
+test "for_all holds a true property everywhere and names the seed of a false one"
+  assert for_all(7, 20, (s) -> next_seed(s) % 100, (x) -> x >= 0 and x < 100) ==
+    []
+  broke = for_all(7, 20, (s) -> next_seed(s) % 100, (x) -> x < 50)
+  assert size(broke) > 0 == true
+  first_failure = first(broke)
+  assert first_failure[:seed] == next_seed(first_failure[:seed]) == false
+  assert first_failure[:value] < 100 == true
+end
+
+test "holds? reads a failure list as one verdict"
+  assert holds?([]) == true
+  assert holds?([{seed: 1, value: 2}]) == false
 end
