@@ -1012,6 +1012,11 @@ def for_all(seed, n, gen, property)
   for_all_from(seed, n, gen, property, [])
 end
 
+@doc """
+for_all_from: for_all's walk: n more values drawn from `seed` on, each failure appended to `acc` (newest first) and the list answered oldest first once n reaches zero.
+
+    for_all_from(7, 0, (s) -> s, (_x) -> false, [{seed: 1, value: 1}]) #=> [{seed: 1, value: 1}]
+"""
 def for_all_from(seed, n, gen, property, acc)
   if n < 1
     reverse(acc)
@@ -1048,6 +1053,21 @@ test "for_all holds a true property everywhere and names the seed of a false one
   first_failure = first(broke)
   assert first_failure[:seed] == next_seed(first_failure[:seed]) == false
   assert first_failure[:value] < 100 == true
+end
+
+test "for_all_from keeps the failures it was handed, in order, and names each new failure by its own seed"
+  assert for_all_from(7, 0, (s) -> s, (_x) -> false, []) == []
+  assert for_all_from(7, 3, (s) -> s, (_x) -> true, []) == []
+  assert for_all_from(7, 2, (s) -> s, (_x) -> false, [{seed: 1, value: 1}]) ==
+    [
+      {seed: 1, value: 1},
+      {seed: 7, value: 7},
+      {seed: next_seed(7), value: next_seed(7)}
+    ]
+  assert for_all_from(7, 4, (s) -> s, (_x) -> true, [{seed: 1, value: 1}]) ==
+    [{seed: 1, value: 1}]
+  assert for_all_from(3, 5, (s) -> s, (_x) -> false, []) ==
+    for_all(3, 5, (s) -> s, (_x) -> false)
 end
 
 test "holds? reads a failure list as one verdict"
