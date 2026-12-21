@@ -132,6 +132,24 @@ def around(setup, teardown, f)
 end
 
 @doc """
+with_env: f() with [[name, value], …] laid over the environment, so getenv and env_required answer them inside and the environment is as it was after, whether f returned or raised.
+
+    with_env([%w[TESUTO_PROBE held]], () -> getenv("TESUTO_PROBE")) #=> "held"
+"""
+def with_env(pairs, f)
+  around(() -> env_push(pairs), (_) -> env_pop, (_) -> f())
+end
+
+@doc """
+with_stdin: f() with the lines laid over standard input, so read_line_stdin answers them in order and then nil; the real stdin is back after, whether f returned or raised.
+
+    with_stdin(["a"], () -> read_line_stdin) #=> "a"
+"""
+def with_stdin(lines, f)
+  around(() -> stdin_push(lines), (_) -> stdin_pop, (_) -> f())
+end
+
+@doc """
 changes?: whether running f changes what probe() answers.
 
     changes?(() -> 1, () -> nil) #=> false
@@ -1073,4 +1091,26 @@ end
 test "holds? reads a failure list as one verdict"
   assert holds?([]) == true
   assert holds?([{seed: 1, value: 2}]) == false
+end
+
+test "an environment layer holds inside and is gone after, even past a raise"
+  assert with_env([%w[TESUTO_LAYER inside]], () -> getenv("TESUTO_LAYER")) ==
+    "inside"
+  assert getenv("TESUTO_LAYER").nil?
+  assert caught(
+    () -> with_env([%w[TESUTO_LAYER x]], () -> raise(:boom, "b"))
+  ) != nil
+  assert getenv("TESUTO_LAYER").nil?
+  assert with_env(
+    [%w[TESUTO_A a]],
+    () -> with_env([%w[TESUTO_A b]], () -> getenv("TESUTO_A"))
+  ) == "b"
+end
+
+test "a stdin layer answers its lines, then nil, and is gone after"
+  assert with_stdin(
+    %w[one two],
+    () -> [read_line_stdin, read_line_stdin, read_line_stdin]
+  ) == ["one", "two", nil]
+  assert with_stdin([], () -> read_line_stdin).nil?
 end
