@@ -1188,6 +1188,8 @@ test "simpler has nothing for what cannot be simpler, and never offers the value
   assert simpler(nil) == []
   assert simpler(:a) == []
   assert simpler(false) == []
+  assert simpler(true) == [false]
+  assert simpler(2.5) == [2]
   offered = map(
     (v) -> member?(v, simpler(v)),
     [7, -7, 2.5, "abc", [3, [1]], {a: 2}]

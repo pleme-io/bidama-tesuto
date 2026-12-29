@@ -754,3 +754,15 @@ test "a history whose call returns before it began is refused"
   end
   assert refused == :bad_history
 end
+
+test "the first start state that breaks a claim is the one reported"
+  still = {
+    moves: (_s) -> [],
+    step: (_m, s) -> s,
+    always: [["small", (s) -> s < 3]]
+  }
+  o = explore({**still, start: [1, 7, 9]}, {})
+  assert o[:claim] == "small"
+  assert o[:trace] == [{message: nil, state: 7}]
+  assert o[:states] == 2
+end
