@@ -18,10 +18,10 @@ bound is `:bounded`, and a machine that claims nothing is `:unknown`.
     explore({start: [0], moves: (_s) -> [:up], step: (_m, s) -> (s + 1) % 3, always: [["small", (s) -> s < 3]]}, {})[:verdict] #=> :proved
 """
 
-use("gurafu", %i[components graph])
+use("gurafu", %i[graph scc])
 use("moji", [:checked])
 use("ran", %i[seeds take_ints])
-use("retsu", %i[first is_empty push size])
+use("retsu", %i[first is_empty push size update_at])
 
 @doc """
 state_key: the one text of a state, its blue literal; two states share it exactly when they are written the same.
@@ -290,7 +290,7 @@ def never_comes(machine, w, promise)
   else
     loops = filter(
       (part) -> stays?(machine, w, part),
-      components(waiting_graph(w, waiting))
+      scc(waiting_graph(w, waiting))
     )
     if not is_empty(loops)
       late(
@@ -469,9 +469,9 @@ def peterson(m, s)
   who = m[1]
   other = 1 - who
   if m[0] == :want and s[:pc][who] == 0
-    {**s, pc: placed(s[:pc], who, 1), flag: placed(s[:flag], who, true)}
+    {**s, pc: update_at(s[:pc], who, 1), flag: update_at(s[:flag], who, true)}
   elsif m[0] == :yield and s[:pc][who] == 1
-    {**s, pc: placed(s[:pc], who, 2), turn: other}
+    {**s, pc: update_at(s[:pc], who, 2), turn: other}
   else
     peterson_enter(m, s, who, other)
   end
@@ -480,23 +480,10 @@ end
 def peterson_enter(m, s, who, other)
   free = not s[:flag][other] or s[:turn] == who
   if m[0] == :enter and s[:pc][who] == 2 and free
-    {**s, pc: placed(s[:pc], who, 3)}
+    {**s, pc: update_at(s[:pc], who, 3)}
   elsif m[0] == :leave and s[:pc][who] == 3
-    {**s, pc: placed(s[:pc], who, 0), flag: placed(s[:flag], who, false)}
+    {**s, pc: update_at(s[:pc], who, 0), flag: update_at(s[:flag], who, false)}
   end
-end
-
-def placed(xs, i, v)
-  map(
-    fn(j)
-      if j == i
-        v
-      else
-        xs[j]
-      end
-    end,
-    range(0, size(xs))
-  )
 end
 
 def lock_machine(step)

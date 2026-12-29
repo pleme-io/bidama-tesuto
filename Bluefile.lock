@@ -1,13 +1,18 @@
 {
   "schema": 1,
-  "bluefile_b3": "b3:103f5d2b94e7eaa9f32f16fc72d7a6a52e5c78d553fa8b9652e8351a655c99c7",
+  "bluefile_b3": "b3:ab7d59336c62fac19d112034a9909fb88836228724159a36ef5eadbc85a456f2",
   "manifest": {
     "schema": 1,
     "name": "bidama-tesuto",
     "version": "0.1.0",
     "needs": {},
     "when": "anytime",
-    "sources": {},
+    "sources": {
+      "bidama-gurafu": {
+        "url": "github:pleme-io/bidama-gurafu",
+        "dir": "bidamas"
+      }
+    },
     "packages": [
       "bidamas"
     ],
@@ -27,5 +32,12 @@
     "catalog": "bidamas/CATALOG.md",
     "coverage": "gen/test-beside.b"
   },
-  "sources": {}
+  "sources": {
+    "bidama-gurafu": {
+      "url": "github:pleme-io/bidama-gurafu",
+      "rev": "cb60fcef53dea7a9e68c9163656085fc998d816c",
+      "narHash": "sha256-GiH7TseUyXWNUpjNFtjsBtGdSwhIeq1zOBKGGdVqWYs=",
+      "storePath": "/nix/store/6q0lnlym81nbvmigz5gify71bm9h3l66-source"
+    }
+  }
 }

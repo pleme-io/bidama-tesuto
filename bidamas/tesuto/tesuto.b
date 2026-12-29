@@ -1131,11 +1131,11 @@ def simpler_fields(m)
 end
 
 @doc """
-smallest: the simplest value that still breaks a property, found from one that does, as `{value:, tries:, settled:}`. A candidate the property raises on is another fault and is passed over. Options: `valid`, a claim every candidate must meet, for a property with a precondition; `tries`, the most candidates to judge (2000), and `settled` is false when they ran out.
+shrink: the simplest value that still breaks a property, found from one that does, as `{value:, tries:, settled:}`. A candidate the property raises on is another fault and is passed over. Options: `valid`, a claim every candidate must meet, for a property with a precondition; `tries`, the most candidates to judge (2000), and `settled` is false when they ran out.
 
-    smallest(535, (rows) -> floor(rows / 25) * 25 >= rows, {})[:value] #=> 1
+    shrink(535, (rows) -> floor(rows / 25) * 25 >= rows, {})[:value] #=> 1
 """
-def smallest(value, property, opts)
+def shrink(value, property, opts)
   checked(opts, %i[valid tries])
   valid = opts[:valid] or ((_v) -> true)
   smaller_from(
@@ -1165,7 +1165,7 @@ def smaller_from(value, candidates, broken, tries, limit)
 end
 
 @doc """
-counterexample: the first of n seeded values that breaks a property, with the smallest value that still breaks it, as `{seed:, value:, smallest:, settled:}`, or nil when the property holds for all n. Options are smallest's.
+counterexample: the first of n seeded values that breaks a property, with the shrunk value that still breaks it, as `{seed:, value:, smallest:, settled:}`, or nil when the property holds for all n. Options are shrink's.
 
     counterexample(7, 50, (s) -> next_seed(s) % 1000, (x) -> x < 10, {})[:smallest] #=> 10
 """
@@ -1175,7 +1175,7 @@ def counterexample(seed, n, gen, property, opts)
     if property(value)
       counterexample(next_seed(seed), n - 1, gen, property, opts)
     else
-      least = smallest(value, property, opts)
+      least = shrink(value, property, opts)
       {seed:, value:, smallest: least[:value], settled: least[:settled]}
     end
   end
@@ -1195,32 +1195,32 @@ test "simpler has nothing for what cannot be simpler, and never offers the value
   assert not member?(true, offered)
 end
 
-test "smallest finds the least int, text, list and field that still break"
-  assert smallest(-900, (n) -> n > -10, {})[:value] == -10
-  assert smallest("say hello", (t) -> not contains?(t, "l"), {})[:value] == "l"
-  assert smallest([9, 40, 2, 77], (xs) -> size(xs) < 2, {})[:value] == [0, 0]
-  assert smallest({n: 80, name: "x"}, (m) -> m[:n] < 7, {})[:value] ==
+test "shrink finds the least int, text, list and field that still break"
+  assert shrink(-900, (n) -> n > -10, {})[:value] == -10
+  assert shrink("say hello", (t) -> not contains?(t, "l"), {})[:value] == "l"
+  assert shrink([9, 40, 2, 77], (xs) -> size(xs) < 2, {})[:value] == [0, 0]
+  assert shrink({n: 80, name: "x"}, (m) -> m[:n] < 7, {})[:value] ==
     {n: 7, name: ""}
 end
 
-test "smallest stays inside its precondition and passes over another fault"
+test "shrink stays inside its precondition and passes over another fault"
   even = (n) -> n % 2 == 0
-  assert smallest(96, (n) -> n < 11, {valid: even})[:value] == 12
+  assert shrink(96, (n) -> n < 11, {valid: even})[:value] == 12
   picky = fn(n)
     if n < 20
       raise(:other, "a different fault")
     end
     false
   end
-  assert smallest(500, picky, {})[:value] == 20
+  assert shrink(500, picky, {})[:value] == 20
 end
 
-test "smallest says when its tries ran out, and refuses an option it does not know"
-  short = smallest(range(0, 60), (xs) -> size(xs) < 9, {tries: 2})
+test "shrink says when its tries ran out, and refuses an option it does not know"
+  short = shrink(range(0, 60), (xs) -> size(xs) < 9, {tries: 2})
   assert short[:settled] == false
   assert size(short[:value]) >= 9
-  assert smallest(range(0, 60), (xs) -> size(xs) < 9, {})[:settled]
-  assert raises?(:bad_option, () -> smallest(1, (_n) -> false, {try: 1}))
+  assert shrink(range(0, 60), (xs) -> size(xs) < 9, {})[:settled]
+  assert raises?(:bad_option, () -> shrink(1, (_n) -> false, {try: 1}))
 end
 
 test "counterexample is nil for a true property, and for a false one names a seed that replays"
