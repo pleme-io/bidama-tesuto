@@ -1,0 +1,74 @@
+[
+  {
+    "name": "a claim is never checked",
+    "file": "tansaku.b",
+    "find": "not c[1](state), claims or [])",
+    "replace": "false, claims or [])"
+  },
+  {
+    "name": "a bound is ignored in the verdict",
+    "file": "tansaku.b",
+    "find": "  elsif w[:stopped] != nil\n    {",
+    "replace": "  elsif false\n    {"
+  },
+  {
+    "name": "an unmet sometimes claim passes",
+    "file": "tansaku.b",
+    "find": "  elsif not is_empty(missing)\n",
+    "replace": "  elsif false\n"
+  },
+  {
+    "name": "a machine that claims nothing is proved",
+    "file": "tansaku.b",
+    "find": "  elsif claims_nothing?(machine, opts)\n",
+    "replace": "  elsif false\n"
+  },
+  {
+    "name": "a deadlock is not refused",
+    "file": "tansaku.b",
+    "find": "deadlock != :refused\n      after",
+    "replace": "true\n      after"
+  },
+  {
+    "name": "fairness is ignored",
+    "file": "tansaku.b",
+    "find": "  not is_empty(kept) and is_empty(unfair)",
+    "replace": "  not is_empty(kept)"
+  },
+  {
+    "name": "a run that stops keeps its promise",
+    "file": "tansaku.b",
+    "find": "  if not is_empty(stuck)\n",
+    "replace": "  if false\n"
+  },
+  {
+    "name": "a round trip keeps its promise",
+    "file": "tansaku.b",
+    "find": "    if not is_empty(loops)\n",
+    "replace": "    if false\n"
+  },
+  {
+    "name": "a promise's trace says its first state twice",
+    "file": "tansaku.b",
+    "find": "drop(1, tail)",
+    "replace": "tail"
+  },
+  {
+    "name": "the depth bound is ignored",
+    "file": "tansaku.b",
+    "find": "  elsif depth == opts[:depth]\n",
+    "replace": "  elsif false\n"
+  },
+  {
+    "name": "a call may be placed after one that ended before it began",
+    "file": "tansaku.b",
+    "find": "first_end.nil? or c[:from] <= first_end",
+    "replace": "true"
+  },
+  {
+    "name": "a wrong answer is accepted",
+    "file": "tansaku.b",
+    "find": "went[0] == call[:answer]",
+    "replace": "true"
+  }
+]

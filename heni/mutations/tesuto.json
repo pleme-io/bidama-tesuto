@@ -58,5 +58,29 @@
     "file": "tesuto.b",
     "find": "  actual = unlines([literal(value)])",
     "replace": "  actual = literal(value)"
+  },
+  {
+    "name": "a raise counts as the same fault",
+    "file": "tesuto.b",
+    "find": "not property(value) rescue false",
+    "replace": "not property(value) rescue true"
+  },
+  {
+    "name": "the precondition is dropped",
+    "file": "tesuto.b",
+    "find": "(v) -> valid(v) and breaks?(property, v)",
+    "replace": "(v) -> breaks?(property, v)"
+  },
+  {
+    "name": "running out of tries reads as settled",
+    "file": "tesuto.b",
+    "find": "settled: is_empty(candidates)",
+    "replace": "settled: true"
+  },
+  {
+    "name": "parts of a list are never simplified",
+    "file": "tesuto.b",
+    "find": "append(shorter(value), simpler_items(value))",
+    "replace": "shorter(value)"
   }
 ]

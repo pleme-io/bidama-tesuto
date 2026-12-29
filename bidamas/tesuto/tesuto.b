@@ -8,7 +8,7 @@ use("hadome")
 use("moji", %i[before_first checked trim])
 
 use("ran", [:next_seed])
-use("retsu", %i[first last rest size])
+use("retsu", %i[first is_empty last rest size])
 
 @doc """
 raises?: whether f raises that kind of error.
@@ -1061,6 +1061,175 @@ holds?: a property's failure list read as one verdict, the shape every requireme
 """
 def holds?(failures)
   failures == []
+end
+
+@doc """
+simpler: the values one step simpler than a value, the boldest first: a number nearer zero, a shorter text or list, or the same list or map with one part simpler. A map keeps its keys, so a record stays that record.
+
+    simpler(4) #=> [0, 2, 3]
+    simpler([1]) #=> [[], [0]]
+"""
+def simpler(value)
+  if integer?(value)
+    simpler_int(value)
+  elsif value == true
+    [false]
+  elsif string?(value)
+    map((cs) -> join(cs, ""), shorter(chars(value)))
+  elsif list?(value)
+    append(shorter(value), simpler_items(value))
+  elsif map?(value)
+    simpler_fields(value)
+  elsif float?(value) and value != truncate(value)
+    [truncate(value)]
+  else
+    []
+  end
+end
+
+def simpler_int(n)
+  if n < 0
+    cons(-n, map((m) -> -m, simpler_int(-n)))
+  else
+    halves(n, n, [])
+  end
+end
+
+def halves(n, gap, acc)
+  if gap < 1
+    reverse(acc)
+  else
+    halves(n, floor(gap / 2), cons(n - gap, acc))
+  end
+end
+
+def shorter(xs)
+  n = size(xs)
+  retsu::flat_map(
+    halves(n, n, []),
+    fn(kept)
+      map(
+        (i) -> append(take(i, xs), drop(i + n - kept, xs)),
+        range(0, kept + 1, n - kept)
+      )
+    end
+  )
+end
+
+def simpler_items(xs)
+  retsu::flat_map(
+    range(0, size(xs)),
+    (i) -> map((x) -> append(take(i, xs), [x], drop(i + 1, xs)), simpler(xs[i]))
+  )
+end
+
+def simpler_fields(m)
+  retsu::flat_map(
+    map_entries(m),
+    (e) -> map((v) -> assoc(m, first(e), v), simpler(last(e)))
+  )
+end
+
+@doc """
+smallest: the simplest value that still breaks a property, found from one that does, as `{value:, tries:, settled:}`. A candidate the property raises on is another fault and is passed over. Options: `valid`, a claim every candidate must meet, for a property with a precondition; `tries`, the most candidates to judge (2000), and `settled` is false when they ran out.
+
+    smallest(535, (rows) -> floor(rows / 25) * 25 >= rows, {})[:value] #=> 1
+"""
+def smallest(value, property, opts)
+  checked(opts, %i[valid tries])
+  valid = opts[:valid] or ((_v) -> true)
+  smaller_from(
+    value,
+    simpler(value),
+    (v) -> valid(v) and breaks?(property, v),
+    0,
+    opts[:tries] or 2000
+  )
+end
+
+def breaks?(property, value)
+  not property(value) rescue false
+end
+
+def smaller_from(value, candidates, broken, tries, limit)
+  if is_empty(candidates) or tries >= limit
+    {value:, tries:, settled: is_empty(candidates)}
+  else
+    next = first(candidates)
+    if broken(next)
+      smaller_from(next, simpler(next), broken, tries + 1, limit)
+    else
+      smaller_from(value, rest(candidates), broken, tries + 1, limit)
+    end
+  end
+end
+
+@doc """
+counterexample: the first of n seeded values that breaks a property, with the smallest value that still breaks it, as `{seed:, value:, smallest:, settled:}`, or nil when the property holds for all n. Options are smallest's.
+
+    counterexample(7, 50, (s) -> next_seed(s) % 1000, (x) -> x < 10, {})[:smallest] #=> 10
+"""
+def counterexample(seed, n, gen, property, opts)
+  if n > 0
+    value = gen(seed)
+    if property(value)
+      counterexample(next_seed(seed), n - 1, gen, property, opts)
+    else
+      least = smallest(value, property, opts)
+      {seed:, value:, smallest: least[:value], settled: least[:settled]}
+    end
+  end
+end
+
+test "simpler has nothing for what cannot be simpler, and never offers the value itself"
+  assert simpler(0) == []
+  assert simpler([]) == []
+  assert simpler("") == []
+  assert simpler(nil) == []
+  assert simpler(:a) == []
+  assert simpler(false) == []
+  offered = map(
+    (v) -> member?(v, simpler(v)),
+    [7, -7, 2.5, "abc", [3, [1]], {a: 2}]
+  )
+  assert not member?(true, offered)
+end
+
+test "smallest finds the least int, text, list and field that still break"
+  assert smallest(-900, (n) -> n > -10, {})[:value] == -10
+  assert smallest("say hello", (t) -> not contains?(t, "l"), {})[:value] == "l"
+  assert smallest([9, 40, 2, 77], (xs) -> size(xs) < 2, {})[:value] == [0, 0]
+  assert smallest({n: 80, name: "x"}, (m) -> m[:n] < 7, {})[:value] ==
+    {n: 7, name: ""}
+end
+
+test "smallest stays inside its precondition and passes over another fault"
+  even = (n) -> n % 2 == 0
+  assert smallest(96, (n) -> n < 11, {valid: even})[:value] == 12
+  picky = fn(n)
+    if n < 20
+      raise(:other, "a different fault")
+    end
+    false
+  end
+  assert smallest(500, picky, {})[:value] == 20
+end
+
+test "smallest says when its tries ran out, and refuses an option it does not know"
+  short = smallest(range(0, 60), (xs) -> size(xs) < 9, {tries: 2})
+  assert short[:settled] == false
+  assert size(short[:value]) >= 9
+  assert smallest(range(0, 60), (xs) -> size(xs) < 9, {})[:settled]
+  assert raises?(:bad_option, () -> smallest(1, (_n) -> false, {try: 1}))
+end
+
+test "counterexample is nil for a true property, and for a false one names a seed that replays"
+  gen = (s) -> next_seed(s) % 1000
+  assert counterexample(7, 50, gen, (n) -> n < 1000, {}).nil?
+  c = counterexample(7, 50, gen, (n) -> n < 10, {})
+  assert gen(c[:seed]) == c[:value]
+  assert c[:value] >= 10
+  assert c[:smallest] == 10
 end
 
 test "for_all holds a true property everywhere and names the seed of a false one"

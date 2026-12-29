@@ -6,6 +6,7 @@
     "name": "tesuto",
     "version": "0.1.2",
     "needs": {
+      "gurafu": "^0.1.0",
       "hadome": "^0.1.0",
       "moji": "^0.1.0",
       "ran": "^0.1.0",
