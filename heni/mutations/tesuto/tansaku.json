@@ -70,5 +70,11 @@
     "file": "tansaku.b",
     "find": "went[0] == call[:answer]",
     "replace": "true"
+  },
+  {
+    "name": "a failing part is not reported",
+    "file": "tansaku.b",
+    "find": "filter((o) -> o[:verdict] != :proved, parts)",
+    "replace": "[]"
   }
 ]

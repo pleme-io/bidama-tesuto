@@ -448,6 +448,47 @@ def linearizable(history, start, step)
   )
 end
 
+@doc """
+linearizable_by: linearizable for a history over many things at once, such as the keys of a store: `key` names the thing a message is about, and each one's calls are ordered alone, from its own `start`. A history over independent things is linearizable exactly when each part is, so a long one stays cheap. The outcome is the first part that fails, with the thing it is about in `key`, or the whole walked together.
+
+    linearizable_by((m) -> m[1], [{message: [:get, "a"], answer: 0, from: 0, to: 1}], 0, (_m, s) -> [s, s])[:verdict] #=> :proved
+"""
+def linearizable_by(key, history, start, step)
+  names = distinct(map((c) -> key(c[:message]), history))
+  parts = map(
+    fn(name)
+      assoc(
+        linearizable(
+          filter((c) -> key(c[:message]) == name, history),
+          start,
+          step
+        ),
+        :key,
+        name
+      )
+    end,
+    names
+  )
+  broken = filter((o) -> o[:verdict] != :proved, parts)
+  if is_empty(broken)
+    whole = linearizable([], start, step)
+    reduce(
+      fn(acc, o)
+        {
+          **acc,
+          states: acc[:states] + o[:states],
+          edges: acc[:edges] + o[:edges],
+          depth: blue::max(acc[:depth], o[:depth])
+        }
+      end,
+      {**whole, key: nil},
+      parts
+    )
+  else
+    first(broken)
+  end
+end
+
 def could_be_next(numbered, left)
   open = filter((c) -> member?(c[:n], left), numbered)
   ends = map((c) -> c[:to], filter((c) -> c[:to] != nil, open))
@@ -765,4 +806,64 @@ test "the first start state that breaks a claim is the one reported"
   assert o[:claim] == "small"
   assert o[:trace] == [{message: nil, state: 7}]
   assert o[:states] == 2
+end
+
+def store(m, s)
+  if m[0] == :get
+    [s, s]
+  else
+    [:ok, m[2]]
+  end
+end
+
+def whole_store(m, s)
+  went = store(m, get(s, m[1]) or 0)
+  [went[0], assoc(s, m[1], went[1])]
+end
+
+test "linearizable_by an empty history is proved, and one stale key is named among good ones"
+  by = (m) -> m[1]
+  assert linearizable_by(by, [], 0, store)[:verdict] == :proved
+  wrote = (k, at) -> {message: [:put, k, 1], answer: :ok, from: at, to: at + 1}
+  read = (k, v, at) -> {message: [:get, k], answer: v, from: at, to: at + 1}
+  good = [wrote("a", 0), wrote("b", 0), read("a", 1, 2)]
+  assert get(
+    linearizable_by(by, append(good, [read("b", 1, 2)]), 0, store),
+    :verdict
+  ) == :proved
+  o = linearizable_by(by, append(good, [read("b", 0, 2)]), 0, store)
+  assert o[:verdict] == :violated
+  assert o[:key] == "b"
+end
+
+test "linearizable_by agrees with ordering the whole store at once, on 60 seeded histories of both kinds"
+  histories = map(
+    fn(seed)
+      draws = map((d) -> floor(d / 64), take_ints(seed, 1_000_000, 25))
+      map(
+        fn(i)
+          from = draws[i] % 8
+          to = from + draws[i + 5] % 4
+          name = "k#{draws[i + 10] % 2}"
+          if draws[i + 15] % 2 == 0
+            {message: [:put, name, draws[i + 20] % 2], answer: :ok, from:, to:}
+          else
+            {message: [:get, name], answer: draws[i + 20] % 2, from:, to:}
+          end
+        end,
+        range(0, 5)
+      )
+    end,
+    seeds(9, 60)
+  )
+  whole = map(
+    (h) -> linearizable(h, {}, whole_store)[:verdict] == :proved,
+    histories
+  )
+  parts = map(
+    (h) -> linearizable_by((m) -> m[1], h, 0, store)[:verdict] == :proved,
+    histories
+  )
+  assert parts == whole
+  assert member?(true, whole) and member?(false, whole)
 end
